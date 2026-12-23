@@ -1,0 +1,150 @@
+<!-- by Edgar Jakumeit -->
+
+GrWorkbench
+===========
+
+The GrWorkbench is a basic standalone integrated development environment that simplifies the development of graph rewrite systems/applications.
+The IDE works based on project configuration files (.grproj), which specify the build configuration and the root .grs files for execution (execution configuration).
+It is an interactive GUI application, that allows the user to work without manual application of the GrGen compiler or the GrShell from the console.
+
+It renders the project layout based on the root files, comprising also the referenced action and model files (.grg, .gm), the included .grs/.grsi files, and the subfolders.
+It supplies a textual editor with simple keyword highlighting as language support.
+It offers script execution besides editing by the GrShell or GGrShell, which may be also used interactively for data querying or sequence debugging.
+The shells are called from GrBuild, which injects the build configuration with a configuration script before execution of the selected start script starts, real building is only carried out as-needed, by the GrGen compiler.
+
+The GUI comprises:
+- a title bar (showing the path of the currently open project).
+- a menu bar with menus: File, Edit, Build, Execute, Extras, Help.
+- a toolbar with the active build configuration, the active execution configuration, and run/debug buttons.
+- a left pane with a file explorer, showing the tree of files in the project.
+- a main pane with a text editor, with multi-tabs support.
+- a status line showing the position of caret (line, column) and INSert mode or OVR overwrite mode (also allowing to toggle the mode this way).
+
+GUI data source/navigation concepts:
+Currently open project file, shown as root in the explorer, the GUI is limited when no project is open (editing of single files, placeholder in left pane, limited execution).
+Currently active build configuration from the project file (out of the list of build configurations of the project), the active one can be switched in the toolbar.
+Current start script/execution configuration (out of the list of root grs files/execution configurations), the currently active start script is shown in bold in the explorer and can be switched in the toolbar.
+Dependencies of the root grs files shown in the explorer, i.e. the referenced/included action/model/script files, organized into the subfolders used in the file system (the folder the project file is located in defines the root folder).
+Open text files in the editor, one of them is currently active (selected tab), potentially none is open.
+Files may be open in the editor but unavailable/untracked in the explorer.
+Edits in the text editor are tracked in an undo buffer, and should be managed undoable/redoable by-file.
+
+GUI selection/position concepts:
+Selection in one of the windows (file in explorer, text in editor) - active in the lastly selected view, passive in other views. Single selection only as of now.
+Distinguished in the editor windows into a caret (text cursor) position, and potentially a text block selection (from/to positions) (it is stored and reactivated when the tab is switched to again).
+The current selection enables/disables GUI commands (in the menus, context menus, toolbar) (event-triggered).
+
+Edited state tracking:
+- when the (text) file content was edited (but not yet saved) show a * postfix in the tab of the editor
+- when the project configuration was modified (but not yet saved) show a * postfix in the program title
+
+The following sections describe the GUI components in more detail.
+The full specification including all details esp. regarding the menus and dialogs is given in GrWorkbenchGUIDetails.txt.
+
+
+Menus 
+-----
+
+File menu to handle the currently open project or the currently active open file in editor
+Edit menu with common text edit operations
+Build menu to modify the build configuration
+Execute menu to run/debug the project (or open an interactive (G)GrShell)
+Extras menu with the settings/options
+Help menu with help/about functionality
+
+
+Toolbar
+-------
+
+Dropdown with compilation configuration, Dropdown with start script selection, Run button, Debug button
+
+
+Explorer
+--------
+
+A view populated by dependencies scanning based on the root .grs files specified by the user (see GrBuild.txt, Dependencies computation).
+Shows the included/used source code/script files, structured by subfolder as needed (only support files in the current folder (of the project file) or subfolders, not in parent folders).
+Single tab (shown at the bottom with a Files and Folders footer for now, later also a tab/footer with a logical classes view in extension of this physical view).
+Sync button at the top to show the currently active tab from the editor in the explorer tree.
+A double click on a file opens the according file in the editor.
+A right click (on a file) opens a context menu. TBD content, according to the available functionality from the program menus.
+The start script is shown in bold.
+
+
+Editor
+------
+
+A text editor main view (showing the currently active text file), with a tabs header.
+Tabs: shows the file name as tab header, and a close button right to the file name.
+Allow to reorder the tabs by drag'n'drop.
+Show < and > buttons at the right of the tab header bar to move the visible area of the tabs bar to the left or right, tab by tab.
+Editor: standard keyboard behavior, move caret by arrow keys, new line by return key, insert characters by typing (by overwrite switch to overwrite mode).
+Mouse: relocate caret by clicking, starting selection while holding left mouse button, double click selects word under cursor.
+Simple keyword/syntax highlighting of the GrGen languages is to be supported, some matching curly brace/parenthesis pairs highlighting would be nice.
+Editor operations work on the currently active tab/file (i.e. the contents of the file). No whole project or folder operations are supported as of now.
+
+
+Graph rewrite project file format
+---------------------------------
+
+The file format of .grproj and .gruserproj files used by the GrWorkbench is specified in GrProjFormat.txt
+The project file specifies one or more build configurations, and one or more execution start scripts (root .grs files)
+The user project files specifies the currently active build configuration and the date/time of the last change, plus the currently active execution start script/configuration.
+and the build configuration to apply when compiling the models/actions used by them.
+
+
+GrBuild and injection of build arguments to the GrShell
+-------------------------------------------------------
+
+Execution is delegated via GrBuild - described in GrBuild.txt - to the GrShell or GGrShell (which delegate on-demand building further to the GrGen compiler; only in a later extension, is ahead of time building delegated via GrBuild directly to GrGen).
+The GrWorkbench as such only implements editing and orchestration.
+GrBuild generates a pre-regular-execution shell file with build options (one of them being the date/time of the last change) and inputs them into the GrShell at the first position in the argument list.
+Execution of the real script file starts only after the build instructions file was ingested.
+
+
+Architecture/code mapping discussion
+------------------------------------
+
+Potential choice for the editor control: Scintilla.NET (the roll-your-own alternative would be a rich text box with self-written functionality on top).
+Must work on Windows and Linux. .NET only WindowsForms would be preferable, but the used SQLite is already native.
+Regarding keyword highlighting: the syntaxhighlighting folder contains a Notepad++ userDefineLang.xml that should be used as an example.
+I don't think that embedding Notepad++ as such makes sense.
+It could make sense to interpret Notepad++ syntax highlighting files instead of coding a syntax highlighter manually for the GrGen.NET languages, though.
+
+A specification of the file encoding and newline handling is missing, but this depends also on the editor component.
+The exact undo/redo handling may be predefined by the editor component. No undo/redo in the explorer.
+
+Create a MVP/kernel/core. Well modularized, not as tightly integrated as possible, not everything from the beginning (but stepwise extension/refinement). KISS. DRY is a goal, but not to be perfectionized.
+This means esp.: no configurability of the GUI in the forseeable future, and no support for plugins. Also reuse of the (G)GrShell for execution and usage of GrBuild.
+
+
+Planned extensions
+------------------
+
+This specification defines a minimum viable product for the start.
+
+Some extensions are already planned:
+- DebugExtension.txt, toggle breakpoint on the left side of the editor window of a .grs file, will be transmitted to the GGrShell when the debug command is issued (see GGrShell.txt, Debugging mode).
+- BuildExtension.txt for pre-building, including a build log view as bottom pane (no building in this first step, only supplied in a later step with the build extension and GrBuild build)
+- LogicalBrowsingExtension.txt to display the logical concepts contained (node/edge classes, rules/tests, ...), instead of only the physical files and folders
+- DataBrowsingExtension.txt, more convenient handling of graph data sources (more similar to database browsers)
+- TextExtension.txt, to improve grs testing support
+- .gruserproj stores tabs so they can be re-opened when new session starts, or breakpoints
+- an editor for C# for graph rewrite system usage from API level. Inclusion of .csproj files as target of execute or build (utilizing dotnet/msbuild) (then maybe .grg and .gm can be specified as root files, definitly not now, only indirectly from .grs).
+- a language server for the GrGen languages with syntax error highlighting and code completion features.
+- maybe in a later version a properties pane below the Explorer, but it is not needed as of now for sure, and likely not at all (belongs much stronger to a graph/object viewer)
+
+He who wishes even more can vibe-code/prompt the features she needs into the available base frame/skeleton as needed.
+This product is not intended as a full blown, feature-rich, fully configurable and customizable IDE (but would be neither minimal with all the extensions).
+
+
+Background knowledge / Discussion / Clarifications
+--------------------------------------------------
+
+To be distinguished: compiler parameter debug in build configuration and GUI commands run/debug, the former uses GrShell, the latter GGrShell (that allows to debug script execution), but is not distinguished by further parameters, the execution configuration is the same.
+Also to be distinguished: sequence debugging, this is supported by both shells when the debug prefix is used before a shell command that supports it.
+
+Application analogies: Visual Studio/dotnet executing SDk-style C# projects and SQlite Spy/MySQL Workbench for designing and interactively querying databases with .sql scripts (plus some resemblance to TeXnicCenter with the root .tex file and Visual Studio Code with the debugging configuration).
+
+This is similar to a scripting-language IDE with just in time compilation during execution (and a build artifacts cache).
+Compilation files are derived from shell script roots, neither are all source files in the project folder fetched, nor are all files configured.
